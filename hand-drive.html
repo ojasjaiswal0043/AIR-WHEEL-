@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAND DRIVE</title>
+<style>
+:root{--blue:#19d3ff;--bg:#05070f;--panel:rgba(8,13,28,.78);--line:rgba(25,211,255,.35);--txt:#e8f7ff;--dim:#7f9bb8;--red:#ff4d6d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Avenir Next",Segoe UI,sans-serif}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 0 22px rgba(25,211,255,.14);contain:layout paint}
+.label{font-size:10px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase}
+.val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 12px rgba(25,211,255,.7)}
+#stats{top:16px;left:16px;display:flex;gap:22px;padding:12px 20px}
+#camPanel{top:16px;right:16px;width:250px;padding:10px}
+#camBox{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:9px;overflow:hidden}
+#video,#overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#camStatus{display:flex;align-items:center;gap:8px;font-size:12px;margin-top:8px;line-height:1.35}
+#dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none}
+#tune{right:16px;top:272px;width:250px;padding:10px 12px;font-size:11px;color:var(--dim)}
+#tune input{width:100%;accent-color:var(--blue);margin:3px 0 7px}
+#tune b{color:var(--txt);float:right}
+#speedo{left:16px;bottom:16px;width:190px;height:190px;border-radius:50%}
+#steer{left:50%;bottom:16px;transform:translateX(-50%);width:340px;padding:10px 18px 12px;display:flex;align-items:center;gap:16px}
+#wheel{width:58px;height:58px;flex:none}
+#bar{position:relative;height:10px;border-radius:6px;background:#101b33;margin:7px 0}
+#bar i{will-change:transform;position:absolute;top:-4px;width:6px;height:18px;margin-left:-3px;background:var(--blue);box-shadow:0 0 10px var(--blue);border-radius:3px;left:50%}
+#bar s{position:absolute;left:50%;top:0;width:1px;height:10px;background:#fff8}
+#dir{font-size:13px;font-weight:700;letter-spacing:.2em;text-align:center}
+#actions{right:16px;bottom:16px;position:fixed;display:flex;gap:8px}
+button{font:inherit;font-weight:700;letter-spacing:.08em;font-size:13px;color:var(--txt);background:rgba(10,24,48,.92);border:1px solid var(--blue);border-radius:9px;padding:11px 18px;cursor:pointer}
+button:hover{box-shadow:0 0 16px var(--blue)}
+button.primary{background:var(--blue);color:#021019}
+button:disabled{opacity:.4;cursor:default;box-shadow:none}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,5,12,.66);z-index:10}
+.screen.show{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:30px 36px;width:min(520px,92vw);text-align:center;box-shadow:0 0 60px rgba(25,211,255,.2)}
+h1{font-size:54px;font-style:italic;letter-spacing:.04em;color:#fff;text-shadow:0 0 24px var(--blue)}
+h2{font-size:28px;letter-spacing:.1em;margin-bottom:10px}
+p{color:var(--dim);line-height:1.55;margin:10px 0;font-size:14px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+#count{font-size:64px;font-weight:800;color:var(--blue)}
+#toast{position:fixed;top:110px;left:50%;transform:translateX(-50%);padding:9px 18px;border-radius:9px;background:var(--panel);border:1px solid var(--line);font-size:13px;opacity:0;transition:opacity .25s;z-index:20;pointer-events:none;text-align:center;max-width:90vw}
+#toast.show{opacity:1}
+#perf{left:16px;top:98px;padding:7px 11px;font:11px/1.55 ui-monospace,Menlo,monospace;color:var(--dim);white-space:pre}
+#quality{display:flex;gap:5px;margin-top:4px}
+#quality button{flex:1;padding:5px 0;font-size:10px}
+#quality button.on{background:var(--blue);color:#021019}
+#sound{margin-top:9px;border-top:1px solid var(--line);padding-top:8px}
+#muteBtn{width:100%;padding:5px 0;font-size:11px;margin-bottom:6px}
+#sound input{margin:1px 0 4px}
+@media (max-height:760px){#tune{top:222px;padding:7px 10px}#tune input{margin:0 0 2px}#sound{margin-top:5px;padding-top:5px}}
+#tune,#camPanel,#actions,#perf{z-index:11}
+/* calibration keeps the camera preview visible */
+#calib{background:rgba(3,5,12,.35)}
+@media (max-width:1100px),(max-height:700px){
+ #camPanel{width:190px}#tune{width:190px;top:226px}
+ #speedo{width:140px;height:140px}#steer{width:280px}
+ h1{font-size:40px}.card{padding:22px}
+ #actions{flex-direction:column}
+}
+</style>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="stats" class="panel">
+ <div><div class="label">Score</div><div class="val" id="score">0</div></div>
+ <div><div class="label">Distance</div><div class="val" id="dist">0 m</div></div>
+ <div><div class="label">Coins</div><div class="val" id="coins">0</div></div>
+ <div><div class="label">Best</div><div class="val" id="best">0</div></div>
+</div>
+
+<div id="perf" class="panel">FPS --</div>
+
+<div id="camPanel" class="panel">
+ <div id="camBox"><video id="video" autoplay muted playsinline></video><canvas id="overlay" width="320" height="240"></canvas></div>
+ <div id="camStatus"><span id="dot"></span><span id="statusText">Camera off</span></div>
+</div>
+<div id="tune" class="panel">
+ Sensitivity <b id="sensVal"></b><input id="sens" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Steering sensitivity">
+ Dead zone <b id="deadVal"></b><input id="dead" type="range" min="0" max="15" step="1" value="5" aria-label="Dead zone">
+ Graphics
+ <div id="quality"><button data-q="low">LOW</button><button data-q="medium">MEDIUM</button><button data-q="high">HIGH</button></div>
+ <div id="sound">
+  <button id="muteBtn" aria-pressed="true">SOUND: ON</button>
+  Engine <b id="vol_engineVal"></b><input id="vol_engine" type="range" min="0" max="100" value="70" aria-label="Engine volume">
+  Effects <b id="vol_sfxVal"></b><input id="vol_sfx" type="range" min="0" max="100" value="80" aria-label="Effects volume">
+  Music <b id="vol_musicVal"></b><input id="vol_music" type="range" min="0" max="100" value="50" aria-label="Music volume">
+ </div>
+</div>
+
+<canvas id="speedo" class="panel" width="380" height="380"></canvas>
+
+<div id="steer" class="panel">
+ <svg id="wheel" viewBox="0 0 60 60" fill="none" stroke="#19d3ff" stroke-width="5"><circle cx="30" cy="30" r="25"/><path d="M5 30H55M30 30V55"/><circle cx="30" cy="30" r="6" fill="#19d3ff"/><path d="M30 2v9" stroke="#fff"/></svg>
+ <div style="flex:1"><div class="label">Steering · <span id="src">keys</span></div><div id="bar"><s></s><i id="needle"></i></div><div id="dir">STRAIGHT</div></div>
+</div>
+
+<div id="actions">
+ <button id="calBtn">CALIBRATE STEERING</button>
+ <button id="pauseBtn" disabled>PAUSE</button>
+</div>
+<div id="toast"></div>
+
+<div id="menu" class="screen show"><div class="card">
+ <h1>HAND DRIVE</h1>
+ <p>Hold an imaginary steering wheel with both hands (or one open hand, fingers up).<br>Turn it left to go left, right to go right.</p>
+ <p>The car accelerates by itself. ↑ boost · ↓ brake · ← → steer · Space pause · C calibrate · M sound</p>
+ <p>Video is processed on this computer and is never uploaded.</p>
+ <div class="row"><button class="primary" id="startBtn">START GAME</button><button id="keysBtn">PLAY WITH KEYBOARD</button></div>
+</div></div>
+
+<div id="calib" class="screen"><div class="card">
+ <h2>CALIBRATE</h2>
+ <p id="calibMsg">Hold your wheel level and still.</p>
+ <div id="count">…</div>
+ <div class="row"><button id="calCancel">CANCEL</button></div>
+</div></div>
+
+<div id="pause" class="screen"><div class="card">
+ <h2>PAUSED</h2><p id="pauseMsg"></p>
+ <div class="row"><button class="primary" id="resumeBtn">RESUME</button><button id="pauseCal">CALIBRATE STEERING</button><button id="pauseRestart">RESTART</button></div>
+</div></div>
+
+<div id="over" class="screen"><div class="card">
+ <h2 style="color:var(--red)">CRASHED</h2>
+ <div class="val" id="finalScore" style="font-size:48px"></div>
+ <p id="finalInfo"></p>
+ <div class="row"><button class="primary" id="restartBtn">RESTART</button></div>
+</div></div>
+
+<div id="error" class="screen" style="z-index:15"><div class="card">
+ <h2 style="color:var(--red)">CAMERA PROBLEM</h2><p id="errMsg" role="alert"></p>
+ <div class="row"><button class="primary" id="retryBtn">TRY AGAIN</button><button id="errKeys">PLAY WITH KEYBOARD</button></div>
+</div></div>
+
+<script type="text/js-worker" id="handWorker">
+// Runs off the main thread so inference never blocks rendering.
+let landmarker;
+self.onmessage = async ({ data }) => {
+  if (data.type === 'init') {
+    try {
+      const { FilesetResolver, HandLandmarker } = await import(data.mp + '/vision_bundle.mjs');
+      const files = await FilesetResolver.forVisionTasks(data.mp + '/wasm', true);
+      const make = delegate => HandLandmarker.createFromOptions(files, {
+        ...data.options, baseOptions: { modelAssetPath: data.model, delegate }, canvas: new OffscreenCanvas(320, 240)
+      });
+      try { landmarker = await make('GPU'); } catch { landmarker = await make('CPU'); }
+      self.postMessage({ type: 'ready' });
+    } catch (e) { self.postMessage({ type: 'failed', message: String(e) }); }
+    return;
+  }
+  const { bitmap, ts } = data;
+  try {
+    const t0 = performance.now();
+    const hands = landmarker.detectForVideo(bitmap, ts).landmarks;
+    self.postMessage({ type: 'result', hands, w: bitmap.width, h: bitmap.height, ms: performance.now() - t0 });
+  } catch (e) { self.postMessage({ type: 'error', message: String(e) }); }
+  finally { bitmap.close(); }
+};
+</script>
+
+<script>
+// Shown if the 3D library cannot load (offline, blocked CDN, or opened in an unsupported way).
+window.addEventListener('load', () => setTimeout(() => {
+  if (!window.__hd) {
+    document.querySelector('#menu p').textContent = 'The game could not load. Check your internet connection, run it from http://localhost (see instructions), then reload.';
+    document.getElementById('startBtn').disabled = document.getElementById('keysBtn').disabled = true;
+  }
+}, 8000));
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const $ = id => document.getElementById(id);
+const clamp = THREE.MathUtils.clamp;
+const rand = (a, b) => a + Math.random() * (b - a);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('hd_' + k); return v === null ? d : +v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('hd_' + k, v); } catch {} }
+};
+
+/* ───────────── STEERING MATH ─────────────
+   Convention everywhere: NEGATIVE = LEFT, POSITIVE = RIGHT.
+   MediaPipe returns landmarks for the raw, un-mirrored camera image, where the
+   driver's right hand is on the image's left. We mirror x ONCE (mx = 1 - x) so
+   that +x means "driver's right". No other sign flips exist in the program.   */
+const FULL_LOCK_DEG = 45;
+function handAngle(hands, w, h, forceMode = 0) {
+  if (!hands || !hands.length) return null;
+  const palm = lm => ({
+    x: (1 - (lm[0].x + lm[5].x + lm[17].x) / 3) * w,
+    y: (lm[0].y + lm[5].y + lm[17].y) / 3 * h
+  });
+  if (hands.length >= 2 && forceMode !== 1) {
+    const [a, b] = [palm(hands[0]), palm(hands[1])].sort((p, q) => p.x - q.x);
+    if (b.x - a.x > w * 0.08) {
+      // Clockwise wheel turn (right) drops the right hand: dy > 0 -> positive.
+      return { mode: 2, deg: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, a, b };
+    }
+  }
+  // Calibrated as a two-hand wheel: a single gripping hand must not steer the car.
+  if (forceMode === 2) return null;
+  const lm = hands[0];
+  const a = { x: (1 - lm[0].x) * w, y: lm[0].y * h };   // wrist
+  const b = { x: (1 - lm[9].x) * w, y: lm[9].y * h };   // middle knuckle
+  // Fingers leaning to the driver's right: dx > 0 -> positive.
+  return { mode: 1, deg: Math.atan2(b.x - a.x, a.y - b.y) * 180 / Math.PI, a, b };
+}
+function angleToSteer(deg, neutral, deadDeg, sens) {
+  let d = deg - neutral;
+  d = ((d + 540) % 360) - 180;
+  const mag = Math.abs(d), full = Math.max(FULL_LOCK_DEG / sens, deadDeg + 1);
+  if (mag <= deadDeg) return 0;
+  return Math.sign(d) * Math.min(1, (mag - deadDeg) / (full - deadDeg));
+}
+
+/* ───────────── RENDERER & WORLD ─────────────
+   No shadows, no environment map, lighting is Lambert or baked into unlit
+   materials. Geometry is merged or instanced to keep draw calls low.        */
+const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, stencil: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = false;
+
+const QUALITY = {
+  low:    { ratio: 1,    fog: 230, extras: false, mountains: false, glow: false, shine: false },
+  medium: { ratio: 1.25, fog: 290, extras: false, mountains: true,  glow: true,  shine: false },
+  high:   { ratio: 1.25, fog: 340, extras: true,  mountains: true,  glow: true,  shine: true }
+};
+let quality = 'low';
+try { if (QUALITY[localStorage.getItem('hd_quality')]) quality = localStorage.getItem('hd_quality'); } catch {}
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x3b2a55, 70, QUALITY[quality].fog);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 700);
+
+function resize() {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[quality].ratio));
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// Sky is a tiny painted texture: no per-pixel sky shader.
+scene.background = canvasTex(512, 256, (g, w, h) => {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#05071a'); sky.addColorStop(.3, '#1b2350'); sky.addColorStop(.46, '#6b3566'); sky.addColorStop(.52, '#3b2a55'); sky.addColorStop(1, '#3b2a55');
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff'; for (let i = 0; i < 90; i++) g.fillRect(rand(0, w), rand(0, h * .3), 1, 1);
+  const sun = g.createRadialGradient(w * .54, h * .4, 2, w * .54, h * .4, 40);
+  sun.addColorStop(0, '#ffe2b8'); sun.addColorStop(.2, '#ff9a6a'); sun.addColorStop(1, 'rgba(255,100,120,0)');
+  g.fillStyle = sun; g.fillRect(0, 0, w, h);
+});
+
+scene.add(new THREE.HemisphereLight(0xbcd6ff, 0x241a2c, 2.0));
+const sun = new THREE.DirectionalLight(0xffd2b0, 1.6);
+sun.position.set(8, 30, 18);
+scene.add(sun);
+
+const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
+const unlit = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+// A coloured, positioned piece of geometry, ready to be merged.
+const tmpColor = new THREE.Color();
+function part(geo, color, x = 0, y = 0, z = 0, rx = 0) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  g.clearGroups(); g.deleteAttribute('uv');
+  if (rx) g.rotateX(rx);
+  g.translate(x, y, z);
+  tmpColor.set(color);
+  const n = g.attributes.position.count, c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) tmpColor.toArray(c, i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return g;
+}
+const box = (w, h, d, color, x, y, z, rx) => part(new THREE.BoxGeometry(w, h, d), color, x, y, z, rx);
+function solid(parts, material, parent) {
+  const m = new THREE.Mesh(mergeGeometries(parts), material);
+  if (parent) parent.add(m);
+  return m;
+}
+
+const LANES = [-5.7, -1.9, 1.9, 5.7], ROAD_W = 17.2, TILE = 12, ROAD_LEN = 600;
+const roadTex = canvasTex(512, 256, (g, w, h) => {
+  g.fillStyle = '#2b2e39'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2500; i++) { const v = rand(35, 65) | 0; g.fillStyle = `rgb(${v},${v},${v + 9})`; g.fillRect(rand(0, w), rand(0, h), 2, 2); }
+  const px = x => (x + ROAD_W / 2) / ROAD_W * w;
+  const stripe = (x, width, len, col) => { g.fillStyle = col; g.fillRect(px(x) - width / 2, 0, width, len); };
+  stripe(-7.75, 6, h, '#ffc640'); stripe(7.75, 6, h, '#e9eef5');
+  [-3.8, 0, 3.8].forEach(x => stripe(x, 5, h * .45, '#e9eef5'));
+});
+roadTex.wrapT = THREE.RepeatWrapping; roadTex.repeat.set(1, ROAD_LEN / TILE);
+roadTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+const flat = (w, l, material, y, z) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), material);
+  m.rotation.x = -Math.PI / 2; m.position.set(0, y, z); scene.add(m); return m;
+};
+flat(ROAD_W, ROAD_LEN, new THREE.MeshBasicMaterial({ map: roadTex }), 0, -ROAD_LEN / 2 + 30);
+flat(900, 600, new THREE.MeshBasicMaterial({ color: 0x0c1426 }), -.08, -260);
+
+/* Scenery repeats every PERIOD metres, so it is built once, merged, and the
+   whole block slides back and forth. No per-object updates per frame.       */
+const PERIOD = 120, COPIES = 5;
+function periodic(parts, material) {
+  const chunk = mergeGeometries(parts), all = [];
+  for (let k = 0; k < COPIES; k++) all.push(chunk.clone().translate(0, 0, 40 - k * PERIOD));
+  const m = new THREE.Mesh(mergeGeometries(all), material);
+  m.frustumCulled = false; scene.add(m); return m;
+}
+const solids = [], glows = [], towers = [], extraTowers = [], extraTrees = [];
+for (let z = 0; z > -PERIOD; z -= 10) for (const s of [-1, 1]) {
+  solids.push(box(.14, .32, 9.9, 0x8894a8, s * 9, .7, z), box(.16, .8, .16, 0x8894a8, s * 9.05, .4, z));
+  glows.push(box(.05, .07, 3, 0x19d3ff, s * 8.9, .72, z));
+}
+for (let i = 0; i < 3; i++) {
+  const s = i % 2 ? 1 : -1, z = -i * 40 - 5;
+  solids.push(box(.2, 8, .2, 0x8894a8, s * 10.2, 4, z), box(2.6, .12, .18, 0x8894a8, s * 9, 8, z));
+  glows.push(box(.9, .12, .4, 0xfff1c9, s * 7.9, 7.92, z));
+}
+const tree = (list, x, z) => list.push(part(new THREE.ConeGeometry(1.3, 4, 5), 0x14514e, x, 2, z));
+for (let i = 0; i < 8; i++) tree(solids, (i % 2 ? 1 : -1) * rand(12, 18), -i * 15);
+for (let i = 0; i < 14; i++) tree(extraTrees, (i % 2 ? 1 : -1) * rand(12, 22), -i * 8.5);
+// Window lights are baked into one small texture shared by every building.
+const winTex = canvasTex(64, 128, g => {
+  g.fillStyle = '#1a2340'; g.fillRect(0, 0, 64, 128);
+  for (let y = 4; y < 124; y += 8) for (let x = 4; x < 60; x += 8)
+    if (Math.random() < .3) { g.fillStyle = ['#ffd98a', '#8fe6ff', '#ff9ccf'][Math.random() * 3 | 0]; g.fillRect(x, y, 4, 4); }
+});
+function tower(list, i, near, far) {
+  const s = i % 2 ? 1 : -1, w = rand(6, 13), h = rand(8, 38);
+  list.push(new THREE.BoxGeometry(w, h, w).translate(s * rand(near, far), h / 2, -rand(0, PERIOD - 12)));
+}
+for (let i = 0; i < 12; i++) tower(towers, i, 24, 55);
+for (let i = 0; i < 16; i++) tower(extraTowers, i, 45, 85);
+const towerMat = new THREE.MeshBasicMaterial({ map: winTex });
+const periodicMeshes = [periodic(solids, lit), periodic(glows, unlit), periodic(towers, towerMat)];
+const extras = [periodic(extraTowers, towerMat), periodic(extraTrees, lit)];
+const peaks = [];
+for (let i = 0; i < 12; i++) {
+  const h = rand(30, 80);
+  peaks.push(new THREE.ConeGeometry(rand(60, 100), h, 4).translate((i % 2 ? 1 : -1) * rand(90, 320), h / 2 - 4, -rand(430, 520)));
+}
+const mountains = new THREE.Mesh(mergeGeometries(peaks), new THREE.MeshBasicMaterial({ color: 0x161d40, fog: false }));
+scene.add(mountains);
+
+/* ───────────── VEHICLES ───────────── */
+const TYRE = 0x0b0b0e, RIM = 0xcfd8e6, DARK = 0x161b26, GLASS = 0x10213c, TAIL = 0xff1638, HEAD = 0xeaf6ff;
+function wheelParts(x, z) {
+  const tyre = new THREE.CylinderGeometry(.42, .42, .34, 12).rotateZ(Math.PI / 2);
+  const rim = new THREE.CylinderGeometry(.24, .24, .36, 8).rotateZ(Math.PI / 2);
+  return [part(tyre, TYRE, x, .42, z), part(rim, RIM, x, .42, z), part(new THREE.BoxGeometry(.38, .46, .08), DARK, x, .42, z)];
+}
+// Extrude a side profile ([z, y] points, z negative = forward) to the given width.
+function profile(points, width) {
+  const shape = new THREE.Shape(), bevel = .08;
+  points.forEach(([z, y], i) => i ? shape.lineTo(-z, y) : shape.moveTo(-z, y));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1 });
+  g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(Math.PI / 2);
+  return g;
+}
+const paintLow = lit, paintHigh = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x8899bb, shininess: 70 });
+function makeSportsCar() {
+  const car = new THREE.Group(), body = new THREE.Group(); car.add(body);
+  const BLUE = 0x0a5cff;
+  const main = [
+    part(profile([[-2.25, .38], [-2.2, .62], [-1.5, .82], [-.7, .93], [1.45, 1.02], [2.15, .98], [2.22, .45], [1.9, .3], [-1.9, .3]], 1.92), BLUE),
+    part(profile([[-.8, .9], [-.05, 1.36], [.65, 1.39], [1.45, 1.0]], 1.5), GLASS),
+    box(1.2, .08, .8, BLUE, 0, 1.43, .3), box(2.05, .08, .42, DARK, 0, 1.37, 2.02),
+    box(2.0, .1, .5, DARK, 0, .3, -2.1), box(1.7, .24, .3, DARK, 0, .42, 2.17)
+  ], shine = [];
+  for (const x of [-.22, .22]) main.push(box(.16, .02, 1.3, 0xffffff, x, .965, -1.35, .145));
+  for (const x of [-.65, .65]) main.push(box(.08, .36, .2, DARK, x, 1.17, 2.02));
+  for (const s of [-1, 1]) {
+    main.push(box(.14, .22, 3.0, DARK, s * .97, .42, 0), box(.28, .16, .18, BLUE, s * 1.03, 1.08, -.55), box(.18, .18, .2, RIM, s * .42, .42, 2.3));
+    shine.push(box(.5, .11, .08, HEAD, s * .6, .63, -2.32), box(.62, .1, .06, TAIL, s * .55, .82, 2.33), box(.04, .03, 2.8, 0x19d3ff, s * 1.05, .29, 0));
+  }
+  const paint = solid(main, lit, body); solid(shine, unlit, body);
+  const wheels = [], fronts = [], wheelGeo = mergeGeometries(wheelParts(0, 0)).translate(0, -.42, 0);
+  for (const [x, z, front] of [[-.99, -1.45, 1], [.99, -1.45, 1], [-.99, 1.45, 0], [.99, 1.45, 0]]) {
+    const pivot = new THREE.Group(), spin = new THREE.Mesh(wheelGeo, lit);
+    pivot.position.set(x, .42, z); pivot.add(spin); car.add(pivot);
+    wheels.push(spin); if (front) fronts.push(pivot);
+  }
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(3, 5.4), new THREE.MeshBasicMaterial({
+    map: canvasTex(32, 64, g => { const r = g.createRadialGradient(16, 32, 2, 16, 32, 31); r.addColorStop(0, '#19d3ff'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 32, 64); }),
+    transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  under.rotation.x = -Math.PI / 2; under.position.y = .05; car.add(under);
+  Object.assign(car.userData, { wheels, fronts, body, paint, under });
+  return car;
+}
+
+// Traffic geometry is built once per type and colour, then shared.
+const PAINTS = [0xd92b3a, 0xf2a20c, 0xe8edf2, 0x1aa37a, 0x8b46d6, 0x58607a];
+function trafficGeo(type, color) {
+  const g = [];
+  if (type === 2) {
+    g.push(box(2.3, 2.3, 4.5, color, 0, 1.85, .95), box(2.2, 1.8, 1.8, 0xdde3ea, 0, 1.45, -2.3), box(2.0, .7, .05, GLASS, 0, 1.85, -3.21));
+    for (const x of [-1.05, 1.05]) for (const z of [-2.3, 2.1]) g.push(...wheelParts(x, z));
+  } else {
+    const h = type === 1 ? .95 : .6;
+    g.push(box(2.0, .72, 4.4, color, 0, .72, 0), box(1.75, h, type === 1 ? 2.7 : 2.1, GLASS, 0, 1.05 + h / 2, .35), box(1.6, .1, type === 1 ? 2.3 : 1.5, color, 0, 1.11 + h, .4));
+    for (const x of [-.98, .98]) for (const z of [-1.4, 1.4]) g.push(...wheelParts(x, z));
+  }
+  return mergeGeometries(g);
+}
+const tailGeos = [0, 1, 2].map(type => mergeGeometries([-1, 1].map(s => box(.45, .16, .06, TAIL, s * .68, .82, type === 2 ? 3.22 : 2.23))));
+
+/* ───────────── OBJECT POOLS ─────────────
+   Everything is created once here. The game only toggles and moves it.      */
+const trafficPool = [];
+const geoCache = {};
+for (let i = 0; i < 30; i++) {
+  const type = i % 3, color = PAINTS[(i / 3 | 0) % PAINTS.length], car = new THREE.Group();
+  car.add(new THREE.Mesh(geoCache[type + ':' + color] ||= trafficGeo(type, color), lit), new THREE.Mesh(tailGeos[type], unlit));
+  car.userData = { type, hw: type === 2 ? 1.15 : 1.0, hl: type === 2 ? 3.3 : 2.2 };
+  car.visible = false; scene.add(car); trafficPool.push(car);
+}
+function takeCar(type) {
+  let spare = null;
+  for (const c of trafficPool) if (!c.visible) { if (c.userData.type === type) return c; spare ||= c; }
+  return spare;
+}
+const barrierParts = [box(2.6, .45, .18, 0xff6a13, 0, .95, 0)], barrierGlow = [box(.28, .28, .28, 0xffb020, 0, 1.33, 0)];
+for (const x of [-.8, 0, .8]) barrierParts.push(box(.35, .47, .2, 0xffffff, x, .95, 0));
+for (const x of [-1.1, 1.1]) barrierParts.push(box(.14, .9, .4, 0x8894a8, x, .45, 0));
+for (const x of [-.9, 0, .9]) barrierParts.push(part(new THREE.ConeGeometry(.25, .7, 6), 0xff6a13, x, .35, 1.2));
+const barrierGeo = mergeGeometries(barrierParts), barrierGlowGeo = mergeGeometries(barrierGlow);
+const barrierPool = [];
+for (let i = 0; i < 8; i++) {
+  const b = new THREE.Group();
+  b.add(new THREE.Mesh(barrierGeo, lit), new THREE.Mesh(barrierGlowGeo, unlit));
+  b.userData = { hw: 1.3, hl: .75, offZ: .6 };
+  b.visible = false; scene.add(b); barrierPool.push(b);
+}
+const COIN_MAX = 96;
+const coinData = Array.from({ length: COIN_MAX }, () => ({ on: false, x: 0, z: 0 }));
+const coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(.55, .55, .14, 12).rotateX(Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0xffc933, emissive: 0x8a5a00 }), COIN_MAX);
+// Soft contact shadows: one instanced draw call replaces real-time shadow maps.
+const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+  map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 8, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.7)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }),
+  transparent: true, depthWrite: false }), trafficPool.length + 1);
+for (const m of [coinMesh, blobs]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; scene.add(m); }
+const dummy = new THREE.Object3D();
+let coinSpin = 0;
+function setInstance(mesh, i, x, y, z, ry, sx, sz) {
+  dummy.position.set(x, y, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(sx, 1, sz); dummy.updateMatrix();
+  mesh.setMatrixAt(i, dummy.matrix);
+}
+function syncInstances() {
+  let n = 0;
+  for (const c of coinData) if (c.on) setInstance(coinMesh, n++, c.x, 1, c.z, coinSpin, 1, 1);
+  coinMesh.count = n; coinMesh.instanceMatrix.needsUpdate = true;
+  n = 0;
+  setInstance(blobs, n++, G.x, .02, 0, 0, 3.2, 5.8);
+  for (const c of trafficPool) if (c.visible) setInstance(blobs, n++, c.position.x, .02, c.position.z, 0, 3.2, c.userData.hl * 2.5);
+  blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
+}
+
+const player = makeSportsCar(); scene.add(player);
+
+function setQuality(name) {
+  quality = name;
+  const q = QUALITY[name];
+  scene.fog.far = q.fog;
+  extras.forEach(m => m.visible = q.extras);
+  mountains.visible = q.mountains;
+  player.userData.under.visible = q.glow;
+  player.userData.paint.material = q.shine ? paintHigh : paintLow;
+  resize();
+  for (const b of $('quality').children) b.classList.toggle('on', b.dataset.q === name);
+  try { localStorage.setItem('hd_quality', name); } catch {}
+}
+for (const b of $('quality').children) b.onclick = () => { setQuality(b.dataset.q); b.blur(); };
+setQuality(quality);
+
+/* ───────────── GAME STATE ───────────── */
+const TRAFFIC_SPEED = 16, MIN_SPEED = 20;
+const G = { state: 'menu', speed: 0, x: LANES[2], steer: 0, dist: 0, coins: 0, time: 0, shake: 0, best: store.get('best', 0) };
+let lastRowZ = 0, lastBarrierZ = 0, freeLane = 2;
+
+function clearObjects() {
+  for (const c of trafficPool) c.visible = false;
+  for (const b of barrierPool) b.visible = false;
+  for (const c of coinData) c.on = false;
+}
+const cruise = () => Math.min(30 + G.time * 0.22, 55);
+// Spacing between traffic rows, expressed as seconds of reaction time.
+const rowGap = () => Math.max(30, (cruise() - TRAFFIC_SPEED) * Math.max(1.05, 1.8 - G.time / 150));
+
+/* Lane 0 is the roadworks lane (static barriers). Traffic uses lanes 1-3 and one
+   of those is always open, shifting at most one lane per row, so there is
+   always a way through. */
+function spawnCar(lane, z) {
+  const car = takeCar(Math.random() < .18 ? 2 : Math.random() < .4 ? 1 : 0);
+  if (!car) return;
+  car.position.set(LANES[lane], 0, z + rand(-2, 2)); car.visible = true;
+}
+function spawnRow(z) {
+  freeLane = clamp(freeLane + (Math.random() * 3 | 0) - 1, 1, 3);
+  const a = freeLane === 1 ? 2 : 1, b = freeLane === 3 ? 2 : 3;   // the two other lanes
+  if (Math.random() < Math.min(.2 + G.time / 200, .75)) { spawnCar(a, z); spawnCar(b, z); }
+  else spawnCar(Math.random() < .5 ? a : b, z);
+  if (Math.random() < .7) {
+    let left = 4;
+    for (const c of coinData) if (!c.on) {
+      c.on = true; c.x = LANES[freeLane]; c.z = z + 8 + (4 - left) * 3;
+      if (--left === 0) break;
+    }
+  }
+}
+function spawnBarrier(z) {
+  for (const b of barrierPool) if (!b.visible) { b.position.set(LANES[0], 0, z); b.visible = true; return; }
+}
+function resetGame() {
+  clearObjects();
+  Object.assign(G, { speed: MIN_SPEED, x: LANES[2], steer: 0, dist: 0, coins: 0, time: 0, shake: 0 });
+  freeLane = 2; lastRowZ = -55; spawnRow(lastRowZ);
+  while (lastRowZ > -300) { lastRowZ -= rowGap(); spawnRow(lastRowZ); }
+  lastBarrierZ = -120; spawnBarrier(lastBarrierZ);
+  updateHud();
+}
+const score = () => Math.floor(G.dist) + G.coins * 50;
+// Touch the DOM only when a displayed value actually changes.
+const shown = {};
+function setText(id, v) { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; } }
+function updateHud() {
+  setText('score', score());
+  setText('dist', G.dist < 1000 ? Math.floor(G.dist) + ' m' : (G.dist / 1000).toFixed(2) + ' km');
+  setText('coins', G.coins);
+  setText('best', G.best);
+}
+
+/* ───────────── SOUND ─────────────
+   Everything is synthesised with Web Audio: no files to download. Audio runs on
+   the browser's audio thread and is driven by its own timer, not the render loop. */
+const Sound = (() => {
+  let ctx = null, master, bus, noise, engine, brake, timer;
+  let on = store.get('sound', 1) === 1;
+  const vol = { engine: store.get('vol_engine', 70), sfx: store.get('vol_sfx', 80), music: store.get('vol_music', 50) };
+  const gainFor = v => (v / 100) ** 2;                 // perceptual volume curve
+
+  const gain = (value, to) => { const g = ctx.createGain(); g.gain.value = value; g.connect(to); return g; };
+  const filter = (type, freq, q, to) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; f.connect(to); return f; };
+  const osc = (type, freq, to) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; o.connect(to); return o; };
+
+  // Built exactly once, so there can only ever be one engine.
+  function build() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    const limiter = ctx.createDynamicsCompressor(); limiter.connect(ctx.destination);
+    master = gain(on ? 1 : 0, limiter);
+    bus = {};
+    for (const k in vol) bus[k] = gain(gainFor(vol[k]), master);
+
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    const out = gain(0, bus.engine), low = filter('lowpass', 500, 4, out);
+    const throb = gain(.75, low);                      // amplitude wobble = cylinder firing
+    const a = osc('sawtooth', 80, throb), b = osc('square', 40, gain(.6, throb)), c = osc('sawtooth', 161, gain(.35, throb));
+    const depth = ctx.createGain(); depth.gain.value = .25; depth.connect(throb.gain);
+    const lfo = osc('sine', 27, depth);
+    [a, b, c, lfo].forEach(o => o.start());
+    engine = { out, low, a, b, c, lfo, rev: 0 };
+
+    const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
+    const squeal = gain(0, bus.sfx), rumble = gain(0, bus.sfx);
+    src.connect(filter('bandpass', 2300, 9, squeal)); src.connect(filter('lowpass', 320, 1, rumble)); src.start();
+    brake = { squeal, rumble };
+    return true;
+  }
+
+  // One-shot helpers. Nodes free themselves once stopped.
+  function tone(freq, dur, { type = 'sine', level = .5, at = 0, to, slide } = {}) {
+    const t = at || ctx.currentTime, g = gain(0, to || bus.sfx), o = osc(type, freq, g);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + .006); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    if (slide) { o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(slide, t + dur); }
+    o.start(t); o.stop(t + dur + .02);
+    o.onended = () => g.disconnect();
+  }
+  function burst(dur, type, from, to, level, at = 0, dest) {
+    const t = at || ctx.currentTime, g = gain(0, dest || bus.sfx), f = filter(type, from, .8, g);
+    const src = ctx.createBufferSource(); src.buffer = noise; src.connect(f);
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    src.start(t, Math.random() * .3, dur); src.onended = () => g.disconnect();
+  }
+  const ready = () => ctx && on && ctx.state === 'running';
+  const later = fn => { if (!ctx || !on) return; if (ctx.state === 'running') fn(); else ctx.resume().then(() => ready() && fn(), () => {}); };
+  const sfx = {
+    click: () => later(() => tone(900, .07, { type: 'triangle', level: .45, slide: 500 })),
+    coin: () => later(() => { const t = ctx.currentTime; tone(988, .09, { type: 'square', level: .2, at: t }); tone(1319, .25, { type: 'square', level: .2, at: t + .07 }); }),
+    crash: () => later(() => {
+      burst(.7, 'lowpass', 5000, 120, 1.1); tone(120, .5, { level: 1, slide: 35 });
+      for (const f of [317, 523, 741]) tone(f, .25, { type: 'square', level: .18, slide: f * .6 });
+    }),
+    gameOver: () => later(() => {
+      const t = ctx.currentTime + .45;
+      [392, 330, 262].forEach((f, i) => tone(f, .32, { type: 'sawtooth', level: .28, at: t + i * .2 }));
+      tone(131, 1, { type: 'sawtooth', level: .4, at: t + .6, slide: 65 });
+    }),
+    rev: () => { if (engine) engine.rev = 1; }
+  };
+
+  // Original 140 BPM loop, scheduled slightly ahead of time.
+  const STEP = 60 / 140 / 4, ROOTS = [45, 45, 41, 43], ARP = [0, 7, 12, 15, 19, 15, 12, 7];
+  const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+  let step = 0, nextNote = 0;
+  function music() {
+    const now = ctx.currentTime;
+    if (nextNote < now) nextNote = now + .03;
+    while (nextNote < now + .15) {
+      const i = step % 16, root = ROOTS[(step >> 4) % 4], t = nextNote, to = bus.music;
+      if (i % 4 === 0) tone(140, .16, { level: .9, at: t, slide: 45, to });
+      if (i === 4 || i === 12) burst(.14, 'highpass', 1500, 1200, .45, t, to);
+      if (i % 2 === 0) burst(.04, 'highpass', 7000, 7000, i % 4 === 2 ? .3 : .15, t, to);
+      if (i % 2 === 0) tone(hz(root - 12 + (i % 4 === 2 ? 12 : 0)), STEP * 1.8, { type: 'sawtooth', level: .22, at: t, to });
+      tone(hz(root + 12 + ARP[(step + (step >> 5)) % 8]), STEP * .9, { type: 'square', level: .07, at: t, to });
+      nextNote += STEP; step++;
+    }
+  }
+
+  const set = (param, v, tc = .06) => param.setTargetAtTime(v, ctx.currentTime, tc);
+  let accelerating = false, braking = false;
+  // Runs every 40 ms: follows the game state and speed.
+  function tick() {
+    if (!ready()) return;
+    const driving = G.state === 'playing';
+    const gas = driving && !!keys.ArrowUp, stop = driving && !!keys.ArrowDown;
+    if (gas && !accelerating) engine.rev = 1;
+    if (stop && !braking && G.speed > MIN_SPEED + 4) burst(.3, 'bandpass', 3000, 1400, .35);
+    accelerating = gas; braking = stop;
+    engine.rev *= .93;
+
+    const boost = engine.rev + (gas ? .35 : 0);
+    const f = 42 + G.speed * 1.9 + boost * 28 - (stop ? 8 : 0);   // pitch follows speed
+    set(engine.a.frequency, f); set(engine.b.frequency, f / 2); set(engine.c.frequency, f * 2.01);
+    set(engine.lfo.frequency, f / 3);
+    set(engine.low.frequency, 280 + G.speed * 14 + boost * 900);
+    set(engine.out.gain, driving ? .28 + boost * .14 : 0);
+
+    const skid = stop ? Math.max(0, (G.speed - MIN_SPEED) / 35) : 0;
+    set(brake.squeal.gain, Math.min(.12, skid * .2));
+    set(brake.rumble.gain, stop ? .3 : 0);
+
+    if (driving) music(); else nextNote = 0;
+  }
+
+  // Must be called from a click or key press (browser autoplay rules).
+  function unlock() {
+    if (!on) return;
+    if (!ctx) { if (!build()) return; timer = setInterval(tick, 40); }
+    if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {});
+  }
+  function setOn(value) {
+    on = value; store.set('sound', on ? 1 : 0);
+    if (on) { unlock(); if (ctx) set(master.gain, 1, .02); }
+    else if (ctx) { master.gain.value = 0; ctx.suspend(); }   // no CPU used while muted
+  }
+  function setVolume(name, v) {
+    vol[name] = v; store.set('vol_' + name, v);
+    if (ctx) set(bus[name].gain, gainFor(v), .02);
+  }
+  document.addEventListener('visibilitychange', () => { if (ctx && on) document.hidden ? ctx.suspend() : ctx.resume(); });
+  return { unlock, setOn, setVolume, sfx, vol, isOn: () => on, debug: () => ({ ctx, master, bus, engine }) };
+})();
+
+function refreshSoundButton() {
+  const on = Sound.isOn(), b = $('muteBtn');
+  b.textContent = 'SOUND: ' + (on ? 'ON' : 'OFF'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on);
+}
+function toggleSound() { Sound.setOn(!Sound.isOn()); refreshSoundButton(); Sound.sfx.click(); }
+$('muteBtn').onclick = () => { toggleSound(); $('muteBtn').blur(); };
+for (const name of ['engine', 'sfx', 'music']) {
+  const el = $('vol_' + name); el.value = Sound.vol[name];
+  const show = () => { $('vol_' + name + 'Val').textContent = el.value + '%'; };
+  el.oninput = () => { Sound.unlock(); Sound.setVolume(name, +el.value); show(); };
+  el.onchange = () => { if (name === 'sfx') Sound.sfx.coin(); el.blur(); };
+  show();
+}
+refreshSoundButton();
+// Capture phase: unlocks audio before any button handler starts waiting on the camera.
+addEventListener('click', e => {
+  Sound.unlock();
+  const button = e.target.closest?.('button');
+  if (button && button.id !== 'muteBtn') Sound.sfx.click();
+}, true);
+addEventListener('keydown', () => Sound.unlock(), true);
+
+/* ───────────── SCREENS ───────────── */
+function setState(s) {
+  G.state = s;
+  for (const id of ['menu', 'calib', 'pause', 'over', 'error']) $(id).classList.toggle('show', id === (s === 'paused' ? 'pause' : s));
+  $('pauseBtn').disabled = !['playing', 'paused'].includes(s);
+  $('pauseBtn').textContent = s === 'paused' ? 'RESUME' : 'PAUSE';
+  $('calBtn').disabled = ['calib', 'error'].includes(s);
+  document.activeElement?.blur();
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+function play() { G.handsDriving = false; resetGame(); setState('playing'); Sound.sfx.rev(); }
+function pause(msg = 'Press Space to resume.', auto = false) {
+  if (G.state !== 'playing') return;
+  G.autoPaused = auto; $('pauseMsg').textContent = msg; setState('paused');
+}
+function resume() { if (G.state === 'paused') { G.handsDriving = false; setState('playing'); } }
+function gameOver() {
+  Sound.sfx.crash(); Sound.sfx.gameOver();
+  G.shake = 1; G.speed = 0;
+  const s = score(), isBest = s > G.best;
+  if (isBest) { G.best = s; store.set('best', s); }
+  updateHud();
+  $('finalScore').textContent = s;
+  $('finalInfo').textContent = `${Math.floor(G.dist)} m · ${G.coins} coins` + (isBest ? ' · NEW BEST' : ` · best ${G.best}`);
+  setState('over');
+}
+
+/* ───────────── CAMERA & HAND TRACKING ───────────── */
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const video = $('video'), overlay = $('overlay'), octx = overlay.getContext('2d');
+const HAND_INTERVAL = 55;                     // ms between detections: about 18 per second at most
+const HAND_OPTIONS = { runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 };
+const perf = { frames: 0, hands: 0, detectMs: 0, worst: 0, since: performance.now() };
+const H = { ready: false, starting: null, landmarker: null, target: 0, present: false, lock: 0, since: 0, lastSeen: 0, mode: 0, neutral: { 1: 0, 2: 0 }, lastVideoTime: -1, worker: null, busy: false, errors: 0 };
+
+let dotColor = '';
+function status(text, color) {
+  setText('statusText', text);
+  if (color !== dotColor) { dotColor = color; $('dot').style.background = color; }
+}
+
+function cameraError(e) {
+  const map = {
+    NotAllowedError: 'Camera access was denied. Click the camera icon in the address bar (Safari: Safari menu → Settings for This Website), choose Allow, then try again. On macOS also check System Settings → Privacy & Security → Camera.',
+    NotFoundError: 'No camera was found on this computer.',
+    NotReadableError: 'The camera is busy. Close Zoom, FaceTime or other apps using it, then try again.',
+    Insecure: 'The browser only allows camera access on https:// or http://localhost. Start a local server and open http://localhost:8000.',
+    Model: 'Hand tracking could not be downloaded or started. Check your internet connection and any content blocker, then try again.'
+  };
+  return map[e.name] || `Could not start the camera: ${e.message || e.name}`;
+}
+async function initHands() {
+  if (H.ready) return;
+  if (H.starting) return H.starting;
+  H.starting = (async () => {
+    if (!navigator.mediaDevices?.getUserMedia) throw { name: 'Insecure' };
+    status('Waiting for camera permission…', '#ffb020');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30, max: 30 } } });
+    try {
+      video.srcObject = stream; await video.play();
+      stream.getVideoTracks()[0].addEventListener('ended', () => {
+        H.ready = false; H.present = false; status('Camera disconnected', '#ff4d6d');
+        pause('Camera disconnected. Use the arrow keys, or press Calibrate to reconnect.');
+      });
+      if (!H.worker && !H.landmarker) {
+        status('Loading hand tracking model…', '#ffb020');
+        try { await startWorker(); }
+        catch (err) {
+          console.warn('Worker tracking unavailable, using the main thread:', err);
+          try { await startMainThread(); } catch (err2) { console.error(err2); throw { name: 'Model' }; }
+        }
+      }
+    } catch (err) { stream.getTracks().forEach(t => t.stop()); video.srcObject = null; throw err; }
+    H.ready = true; status('Show your hands', '#ffb020');
+  })();
+  try { await H.starting; }
+  catch (e) { status('Camera unavailable', '#ff4d6d'); throw e; }
+  finally { H.starting = null; }
+}
+
+function startWorker() {
+  return new Promise((resolve, reject) => {
+    if (!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) return reject(new Error('unsupported'));
+    const url = URL.createObjectURL(new Blob([$('handWorker').textContent], { type: 'text/javascript' }));
+    const worker = new Worker(url, { type: 'module' });
+    const fail = msg => { clearTimeout(timer); worker.terminate(); URL.revokeObjectURL(url); reject(new Error(msg)); };
+    const timer = setTimeout(() => fail('timed out'), 30000);
+    worker.onerror = e => fail(e.message || 'worker error');
+    worker.onmessage = ({ data }) => {
+      if (data.type !== 'ready') return fail(data.message);
+      clearTimeout(timer); URL.revokeObjectURL(url);
+      worker.onmessage = onWorkerResult; worker.onerror = () => onWorkerResult({ data: { type: 'error' } });
+      H.worker = worker; resolve();
+    };
+    worker.postMessage({ type: 'init', mp: MP, model: MODEL, options: HAND_OPTIONS });
+  });
+}
+async function startMainThread() {
+  const { FilesetResolver, HandLandmarker } = await import(MP + '/vision_bundle.mjs');
+  const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
+  const make = delegate => HandLandmarker.createFromOptions(files, { ...HAND_OPTIONS, baseOptions: { modelAssetPath: MODEL, delegate } });
+  try { H.landmarker = await make('GPU'); } catch { H.landmarker = await make('CPU'); }
+}
+function onWorkerResult({ data }) {
+  H.busy = false;
+  if (data.type === 'result') {
+    H.errors = 0; perf.hands++; perf.detectMs = data.ms;
+    if (H.ready) processHands(data.hands, data.w, data.h);
+  } else if (++H.errors > 5) {                 // the worker is broken: fall back
+    H.worker.terminate(); H.worker = null; H.ready = false;
+    startMainThread().then(() => { H.ready = true; }, () => status('Tracking failed: reload the page', '#ff4d6d'));
+  }
+}
+
+// Turns one detector result into a steering target. Also used by the automated tests.
+function processHands(hands, w, h, now = performance.now()) {
+  const r = handAngle(hands, w, h, cal.active ? 0 : H.lock);
+  octx.clearRect(0, 0, overlay.width, overlay.height);
+  if (!r) {
+    H.present = false;
+    if (now - H.lastSeen > 300) { H.target = 0; H.mode = 0; if (H.ready) status(H.lock === 2 ? 'Show both hands' : 'No hands detected', '#ffb020'); }
+    return;
+  }
+  if (!H.present) H.since = now;
+  H.present = true; H.lastSeen = now; H.mode = r.mode; H.deg = r.deg;
+  H.target = angleToSteer(r.deg, H.neutral[r.mode], +$('dead').value, +$('sens').value);
+  status(`Tracking ${r.mode === 2 ? 'two-hand wheel' : 'one hand'} · ${Math.round(r.deg - H.neutral[r.mode])}°`, '#2dff9a');
+  if (cal.active) calibSample(r, now);
+
+  // Overlay is drawn in raw image space; CSS mirrors it together with the video.
+  if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
+  octx.fillStyle = '#19d3ff';
+  for (const lm of hands) for (const p of lm) octx.fillRect(p.x * w - 2, p.y * h - 2, 4, 4);
+  octx.strokeStyle = '#fff'; octx.lineWidth = 3; octx.beginPath();
+  octx.moveTo(w - r.a.x, r.a.y); octx.lineTo(w - r.b.x, r.b.y); octx.stroke();
+}
+// Runs on its own timer, never from the render loop. Frames are dropped, not queued.
+async function pumpHands() {
+  if (!H.ready || H.busy || document.hidden || video.readyState < 2 || video.currentTime === H.lastVideoTime) return;
+  H.lastVideoTime = video.currentTime; H.busy = true;
+  try {
+    if (H.worker) {
+      // Downscale only if the camera ignored the 320x240 request.
+      const bitmap = await (video.videoWidth > 400
+        ? createImageBitmap(video, { resizeWidth: 320, resizeHeight: Math.round(320 * video.videoHeight / video.videoWidth) })
+        : createImageBitmap(video));
+      H.worker.postMessage({ type: 'frame', bitmap, ts: performance.now() }, [bitmap]);
+    } else {
+      const t0 = performance.now();
+      const res = H.landmarker.detectForVideo(video, t0);
+      perf.hands++; perf.detectMs = performance.now() - t0;
+      processHands(res.landmarks, video.videoWidth, video.videoHeight);
+      H.busy = false;
+    }
+  } catch (e) { console.error(e); H.busy = false; status('Tracking error: reload the page', '#ff4d6d'); H.ready = false; }
+}
+setInterval(pumpHands, HAND_INTERVAL);
+
+/* ───────────── CALIBRATION ───────────── */
+const cal = { active: false, samples: [], mode: 0, start: 0, then: null };
+const CAL_MS = 2000;
+function calibSample(r, now) {
+  const tooTilted = Math.abs(r.deg) > 35;
+  if (tooTilted || r.mode !== cal.mode || now - cal.last > 400) { cal.samples = []; cal.start = now; cal.mode = r.mode; }
+  cal.last = now;
+  if (tooTilted) { $('calibMsg').textContent = 'Too tilted. Hold the wheel level.'; return; }
+  cal.samples.push(r.deg);
+  $('calibMsg').textContent = `Hold still (${r.mode === 2 ? 'two hands' : 'one hand'})…`;
+  if (now - cal.start >= CAL_MS && cal.samples.length >= 10) {
+    const s = [...cal.samples].sort((a, b) => a - b);
+    H.neutral[r.mode] = s[s.length >> 1];
+    H.lock = r.mode;
+    H.target = 0; G.steer = 0; cal.active = false;
+    toast('Calibrated. Turn left and right to check the indicator.');
+    cal.then();
+  }
+}
+async function calibrate(then) {
+  try { await initHands(); } catch (e) { showError(e, then); return; }
+  Object.assign(cal, { active: true, samples: [], mode: 0, start: performance.now(), last: 0, then });
+  $('calibMsg').textContent = 'Show both hands holding a level wheel (or one hand, fingers up).';
+  setText('count', '…');
+  setState('calib');
+}
+let busy = false;
+async function startWithHands(then = play) {
+  if (busy) return;
+  busy = true;
+  $('startBtn').disabled = $('keysBtn').disabled = true; $('startBtn').textContent = 'STARTING…';
+  await calibrate(then);
+  $('startBtn').disabled = $('keysBtn').disabled = false; $('startBtn').textContent = 'START GAME';
+  busy = false;
+}
+let retryThen = play;
+function showError(e, then) { retryThen = then; $('errMsg').textContent = cameraError(e); setState('error'); }
+
+// The Calibrate button works from every screen and returns you to where it makes sense.
+function calibrateButton() {
+  if (G.state === 'playing' || G.state === 'paused') {
+    pause(); calibrate(() => { setState('paused'); resume(); });
+  } else if (G.state === 'over') calibrate(() => setState('over'));
+  else startWithHands(() => setState('menu'));
+}
+function cancelCalib() {
+  cal.active = false;
+  if (cal.then === play) setState('menu');
+  else if (G.dist > 0 && G.speed > 0) setState('paused');
+  else setState(G.dist > 0 ? 'over' : 'menu');
+}
+
+/* ───────────── INPUT ───────────── */
+const keys = {};
+addEventListener('keydown', e => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+    if (e.target.type === 'range') e.target.blur();
+    e.preventDefault(); G.handsDriving = false;
+  }
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'Space' && ['playing', 'paused'].includes(G.state)) { Sound.sfx.click(); G.state === 'playing' ? pause() : resume(); }
+  if (e.code === 'KeyM') toggleSound();
+  if (e.code === 'KeyC' && !['calib', 'error'].includes(G.state)) { Sound.sfx.click(); calibrateButton(); }
+  if (e.code === 'Enter' && G.state === 'over') { e.preventDefault(); Sound.sfx.click(); play(); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') e.preventDefault(); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause('Paused while you were away.'); });
+
+$('startBtn').onclick = () => startWithHands();
+$('keysBtn').onclick = $('errKeys').onclick = () => { if (!H.ready) status('Camera off (keyboard)', '#7f9bb8'); play(); };
+$('retryBtn').onclick = () => { setState('menu'); startWithHands(retryThen); };
+$('restartBtn').onclick = $('pauseRestart').onclick = play;
+$('resumeBtn').onclick = resume;
+$('pauseBtn').onclick = () => { G.state === 'playing' ? pause() : resume(); document.activeElement.blur(); };
+$('calBtn').onclick = $('pauseCal').onclick = calibrateButton;
+$('calCancel').onclick = cancelCalib;
+for (const id of ['sens', 'dead']) {
+  const el = $(id); el.value = store.get(id, el.value);
+  const show = () => { $(id + 'Val').textContent = id === 'sens' ? (+el.value).toFixed(1) + '×' : el.value + '°'; };
+  el.oninput = () => { show(); store.set(id, el.value); };
+  el.onchange = () => el.blur();
+  show();
+}
+
+/* ───────────── SIMULATION ───────────── */
+function update(dt, now) {
+  const arrows = keys.ArrowLeft || keys.ArrowRight;
+  const useHands = !arrows && H.ready && H.mode;
+  const want = arrows ? (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) : useHands ? H.target : 0;
+  const src = !arrows && H.ready ? 'hands' : 'keys';
+  setText('src', src);
+  // Frame-rate independent smoothing toward the requested steering.
+  G.steer += (want - G.steer) * (1 - Math.exp(-dt / (src === 'keys' ? .1 : .07)));
+
+  if (cal.active) {
+    setText('count', cal.samples.length ? Math.max(1, Math.ceil((CAL_MS - (cal.last - cal.start)) / 1000)) : '…');
+  }
+  if (G.state === 'paused' && G.autoPaused && H.present && now - H.since > 700) resume();
+  if (G.state !== 'playing') return;
+
+  // Hands left the frame while they were driving: pause instead of crashing.
+  if (H.present) G.handsDriving = true;
+  if (H.ready && G.handsDriving && now - H.lastSeen > 1500) {
+    pause('Hands lost. Bring them back into view to continue, or press Space.', true); return;
+  }
+
+  G.time += dt;
+  let target = cruise(), rate = 9;
+  if (keys.ArrowUp) { target = cruise() + 18; rate = 16; }
+  if (keys.ArrowDown) { target = MIN_SPEED; rate = 30; }
+  G.speed += clamp(target - G.speed, -rate * dt, rate * dt);
+  G.dist += G.speed * dt;
+
+  G.x += G.steer * 11.5 * dt;                     // +steer = +x = screen right
+  if (Math.abs(G.x) > 7.6) {                      // scraping the guard rail
+    G.x = clamp(G.x, -7.6, 7.6);
+    G.speed = Math.max(MIN_SPEED, G.speed - 14 * dt); G.shake = Math.max(G.shake, .25);
+  }
+
+  const closing = G.speed - TRAFFIC_SPEED;
+  let crashed = false;
+  for (const c of trafficPool) if (c.visible) {
+    c.position.z += closing * dt;
+    if (hits(c)) crashed = true;
+    else if (c.position.z > 16) c.visible = false;
+  }
+  for (const b of barrierPool) if (b.visible) {
+    b.position.z += G.speed * dt;
+    if (hits(b)) crashed = true;
+    else if (b.position.z > 16) b.visible = false;
+  }
+  for (const c of coinData) if (c.on) {
+    c.z += closing * dt;
+    if (Math.abs(c.x - G.x) < 1.5 && Math.abs(c.z) < 2.3) { G.coins++; c.on = false; Sound.sfx.coin(); }
+    else if (c.z > 16) c.on = false;
+  }
+  lastRowZ += closing * dt;
+  while (lastRowZ - rowGap() > -320) { lastRowZ -= rowGap(); spawnRow(lastRowZ); }
+  lastBarrierZ += G.speed * dt;
+  if (lastBarrierZ > -220) { lastBarrierZ -= rand(70, 130); spawnBarrier(lastBarrierZ); }
+
+  updateHud();
+  if (crashed) gameOver();
+}
+const hits = o => Math.abs(o.position.x - G.x) < o.userData.hw + .88 &&
+                  Math.abs(o.position.z + (o.userData.offZ || 0)) < o.userData.hl + 2.15;
+
+/* ───────────── DRAWING ───────────── */
+const speedo = $('speedo').getContext('2d');
+const A0 = Math.PI * .75, SPAN = Math.PI * 1.5, MAX_KMH = 280;
+// The dial face is drawn once; only the arc and number are redrawn, and only on change.
+const dial = document.createElement('canvas'); dial.width = dial.height = 380;
+{
+  const g = dial.getContext('2d'), c = 190;
+  g.lineCap = 'round'; g.lineWidth = 16; g.strokeStyle = '#132242'; g.beginPath(); g.arc(c, c, 155, A0, A0 + SPAN); g.stroke();
+  g.textAlign = 'center'; g.fillStyle = '#7f9bb8'; g.font = '600 18px sans-serif';
+  for (let v = 0; v <= MAX_KMH; v += 40) { const t = A0 + SPAN * v / MAX_KMH; g.fillText(v, c + Math.cos(t) * 122, c + Math.sin(t) * 122 + 6); }
+  g.fillStyle = '#19d3ff'; g.font = '600 22px sans-serif'; g.fillText('km/h', c, c + 62);
+}
+let lastKmh = -1;
+function drawSpeedo() {
+  const kmh = Math.round(G.speed * 3.6);
+  if (kmh === lastKmh) return;
+  lastKmh = kmh;
+  const g = speedo, c = 190, a = A0 + SPAN * Math.min(kmh / MAX_KMH, 1);
+  g.clearRect(0, 0, 380, 380); g.drawImage(dial, 0, 0);
+  g.lineCap = 'round'; g.lineWidth = 16; g.strokeStyle = '#19d3ff'; g.beginPath(); g.arc(c, c, 155, A0, Math.max(a, A0 + .01)); g.stroke();
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'italic 800 76px sans-serif'; g.fillText(kmh, c, c + 25);
+}
+let lastSteer = 9, barHalf = 0;
+const measureBar = () => { barHalf = $('bar').clientWidth / 2; lastSteer = 9; };
+addEventListener('resize', measureBar); measureBar();
+function drawSteerUI() {
+  const s = Math.round(G.steer * 100) / 100;
+  if (s === lastSteer) return;
+  lastSteer = s;
+  $('needle').style.transform = `translateX(${s * barHalf}px)`;
+  $('wheel').style.transform = `rotate(${s * 90}deg)`;
+  setText('dir', s < -.04 ? '◀ LEFT' : s > .04 ? 'RIGHT ▶' : 'STRAIGHT');
+}
+let scroll = 0;
+function render(dt) {
+  const moving = G.state === 'playing' ? G.speed : (G.state === 'menu' ? 12 : 0);
+  roadTex.offset.y = (roadTex.offset.y + moving * dt / TILE) % 1;
+  scroll = (scroll + moving * dt) % PERIOD;
+  extras[0].position.z = extras[1].position.z = scroll;
+  for (const m of periodicMeshes) m.position.z = scroll;
+  coinSpin += 3 * dt;
+
+  const s = G.state === 'playing' ? G.steer : 0;
+  player.position.x = G.x;
+  player.rotation.y = -s * .14;                   // nose points toward the turn
+  player.userData.body.rotation.z = s * .045;     // body leans out of the turn
+  for (const w of player.userData.fronts) w.rotation.y = -G.steer * .42;
+  for (const w of player.userData.wheels) w.rotation.x -= moving * dt / .42;
+  syncInstances();
+
+  G.shake = Math.max(0, G.shake - dt * 1.8);
+  const narrow = camera.aspect < 1.3 ? 2 : 0;
+  camera.position.x += (G.x * .72 - camera.position.x) * (1 - Math.exp(-dt * 6));
+  camera.position.y = 4.4 + rand(-.3, .3) * G.shake;
+  camera.position.z = 9.2 + narrow;
+  camera.lookAt(camera.position.x + rand(-.3, .3) * G.shake, 1.2, -9);
+  const fov = 60 + Math.max(0, G.speed - 30) * .3;
+  if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+  renderer.render(scene, camera);
+  drawSpeedo(); drawSteerUI();
+}
+function updatePerf(now) {
+  const span = now - perf.since;
+  if (span < 500) return;
+  const fps = Math.round(perf.frames * 1000 / span), hfps = Math.round(perf.hands * 1000 / span);
+  const c = renderer.domElement;
+  $('perf').textContent = `FPS    ${fps}  (worst ${Math.round(perf.worst)} ms)\n` +
+    `HANDS  ${H.ready ? hfps + ' fps · ' + Math.round(perf.detectMs) + ' ms · ' + (H.worker ? 'worker' : 'main') : 'off'}\n` +
+    `RES    ${c.width}×${c.height} · ${quality.toUpperCase()}`;
+  perf.frames = perf.hands = 0; perf.worst = 0; perf.since = now;
+}
+
+// Capped at 60 so 120 Hz ProMotion screens do not burn power on extra frames.
+const STEP = 1000 / 60;
+let last = performance.now(), due = last;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now < due - 3) return;
+  due = Math.max(due + STEP, now);
+  const elapsed = now - last, dt = clamp(elapsed / 1000, 0, .05); last = now;
+  perf.frames++; if (elapsed > perf.worst) perf.worst = elapsed;
+  update(dt, performance.now());
+  render(dt);
+  updatePerf(now);
+}
+camera.position.set(0, 4.4, 9.2);
+updateHud();
+requestAnimationFrame(frame);
+window.__hd = { Sound, G, H, renderer, handAngle, angleToSteer, processHands, keys, clear: clearObjects, traffic: () => trafficPool.filter(c => c.visible) };
+</script>
+</body>
+</html>
